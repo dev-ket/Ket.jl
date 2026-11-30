@@ -100,12 +100,12 @@ References:
 - [Relative entropy](https://en.wikipedia.org/wiki/Relative_entropy)
 - [Rényi entropy](https://en.wikipedia.org/wiki/Rényi_entropy)
 """
-function binary_relative_entropy(p::T, q::T, α::T = T(1); base = 2) where {T<:Real}
+function binary_relative_entropy(p::T, q::T, α::T = T(1); base = 2)::float(T) where {T<:Real}
     if p < 0 || p > 1 || q < 0 || q > 1
         throw(DomainError("p and q must be in [0, 1]"))
     end
-    if p == q == 0 || p == q == 1
-        return zero(float(p))
+    if p == q
+        return zero(float(T))
     end
     if q == 0 || q == 1
         throw(DomainError("the support of [p, 1-p] must be contained in the support of [q, 1-q]"))
