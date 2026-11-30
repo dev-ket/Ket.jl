@@ -49,6 +49,8 @@
             @test binary_relative_entropy(p, q, α) ≈ binary_relative_entropy(p, q, α; base = ℯ) / log(R(2))
             @test binary_relative_entropy(R(1), q) ≈ -log2(q)
             @test binary_relative_entropy(R(1), q, α) ≈ -log2(q)
+            @test binary_relative_entropy(p, q) ≈ relative_entropy([p, 1 - p], [q, 1 - q])
+            @test binary_relative_entropy(p, q, α) ≈ relative_entropy([p, 1 - p], [q, 1 - q], α)
         end
     end
 

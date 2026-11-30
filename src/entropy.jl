@@ -83,7 +83,7 @@ function relative_entropy(p::AbstractVector{T}, q::AbstractVector{T}, α::T = T(
     else
         ψ = zero(T)
         for (pᵢ, qᵢ) ∈ zip(p, q)
-            ψ += ifelse(pᵢ > 0, qᵢ * (pᵢ / qpᵢ)^α, zero(T))
+            ψ += ifelse(pᵢ > 0, qᵢ * (pᵢ / qᵢ)^α, zero(T))
         end
         return log(base, ψ) / (α - 1)
     end
