@@ -2,24 +2,31 @@ import .Moment
 
 """
     bound_tsirelson(
-        CG::Array,
+        CG::Array{T,N},
         scenario::Tuple,
-        level;
+        level::Union{Integer,String},
+        dimension::Union{Integer,NTuple{N,Integer}} = 0,
+        povm::Bool = true,
+        ranks::Vector{<:Vector{<:Integer}} = Vector{Int}[];
         verbose::Bool = false,
         dualize::Bool = false,
-        solver = Hypatia.Optimizer,
+        solver = Hypatia.Optimizer{T},
         solver_attributes = Pair[])
 
 Upper bounds the Tsirelson bound of a multipartite Bell funcional `CG`, written in Collins-Gisin notation.
+Computes by default the infinite-dimensional bound using the NPA hierarchy. If the optional argument `dimension` is given it uses instead the NV hierarchy. In that case two more optional arguments can be given: `ranks` determines the ranks of the projectors, and `povm` determines whether to compute the hierarchy with POVMs or projectors. The common arguments are:
 `scenario` is a tuple detailing the number of inputs and outputs, in the order (oa, ob, ..., ia, ib, ...).
-`level` is an integer or a string like "1 + A B +ABC" determining the level of the NPA hierarchy.
+`level` is an integer or a string like "1 + A B +ABC" determining the level of the hierarchy.
 `verbose` determines whether solver output is printed.
 `dualize` determines whether the dual problem is solved instead. WARNING: This is critical for performance, and the correct choice depends on the solver.
 """
 function bound_tsirelson(
     CG::Array{T,N},
     scenario::Tuple,
-    level::Union{Integer,String};
+    level::Union{Integer,String},
+    dimension::Union{Integer,NTuple{N,Integer}} = 0,
+    povm::Bool = true,
+    ranks::Vector{<:Vector{<:Integer}} = Vector{Int}[];
     verbose::Bool = false,
     dualize::Bool = false,
     solver = Hypatia.Optimizer{_solver_type(T)},
@@ -29,7 +36,7 @@ function bound_tsirelson(
     CG = convert(AbstractArray{_solver_type(T)}, CG)
 
     level_int, additional = Moment.parse_level(Val(N), level)
-    if N == 2 && level_int == 1
+    if N == 2 && level_int == 1 && dimension == 0
         if isempty(additional)
             return _bound_tsirelson_manual(CG, scenario, false; verbose, dualize = !dualize, solver, solver_attributes)
         elseif additional == [[1, 1]] && max(scenario[3], scenario[4]) ≥ 3 #heuristic for when it's faster
@@ -39,23 +46,38 @@ function bound_tsirelson(
     outs = scenario[1:N]
     ins = scenario[N+1:2N]
     max_length = 2 * max(level_int, maximum(length.(additional); init = 0))
-    Q, behaviour =
+    return if dimension == 0
         _npa(CG, Moment.Projector, Val(max_length), outs, ins, level_int, additional; verbose, solver, solver_attributes, dualize)
-    return Q, behaviour
+    else
+        _nv(CG, Moment.Projector, Val(max_length), outs, ins, level_int, additional, dimension, povm, ranks; verbose, solver, solver_attributes, dualize)
+    end
 end
 export bound_tsirelson
 
 """
-    bound_tsirelson(FC::Array, level; verbose::Bool = false, dualize::Bool = false, solver = Hypatia.Optimizer, solver_attributes = Pair[])
+    bound_tsirelson(
+        FC::Array{T,N},
+        level::Union{Integer,String},
+        dimension::Union{Integer,NTuple{N,Integer}} = 0,
+        povm::Bool = true,
+        ranks::Vector{<:Vector{<:Integer}} = Vector{Int}[];
+        verbose::Bool = false,
+        dualize::Bool = false,
+        solver = Hypatia.Optimizer{T},
+        solver_attributes = Pair[])
 
 Upper bounds the Tsirelson bound of a multipartite Bell funcional `FC`, written in correlation notation.
-`level` is an integer or a string like "1 + A B +ABC" determining the level of the NPA hierarchy.
+Computes by default the infinite-dimensional bound using the NPA hierarchy. If the optional argument `dimension` is given it uses instead the NV hierarchy. In that case two more optional arguments can be given: `ranks` determines the ranks of the projectors, and `povm` determines whether to compute the hierarchy with POVMs or projectors. The common arguments are:
+`level` is an integer or a string like "1 + A B +ABC" determining the level of the hierarchy.
 `verbose` determines whether solver output is printed.
 `dualize` determines whether the dual problem is solved instead. WARNING: This is critical for performance, and the correct choice depends on the solver.
 """
 function bound_tsirelson(
     FC::Array{T,N},
-    level::Union{Integer,String};
+    level::Union{Integer,String},
+    dimension::Union{Integer,NTuple{N,Integer}} = 0,
+    povm::Bool = true,
+    ranks::Vector{<:Vector{<:Integer}} = Vector{Int}[];
     verbose::Bool = false,
     dualize::Bool = false,
     solver = Hypatia.Optimizer{_solver_type(T)},
@@ -63,7 +85,7 @@ function bound_tsirelson(
 ) where {T<:Number,N}
     FC = _solver_type(T).(FC)
     level_int, additional = Moment.parse_level(Val(N), level)
-    if N == 2 && level_int == 1
+    if N == 2 && level_int == 1 && dimension == 0
         if isempty(additional)
             return _bound_tsirelson_manual(FC, false; verbose, dualize = !dualize, solver, solver_attributes)
         elseif additional == [[1, 1]]
@@ -74,9 +96,11 @@ function bound_tsirelson(
     ins = size(FC) .- 1
 
     max_length = 2 * max(level_int, maximum(length.(additional); init = 0))
-    Q, behaviour =
+    return if dimension == 0
         _npa(FC, Moment.Observable, Val(max_length), outs, ins, level_int, additional; verbose, solver, solver_attributes, dualize)
-    return Q, behaviour
+    else
+        _nv(FC, Moment.Observable, Val(max_length), outs, ins, level_int, additional, dimension, povm, ranks; verbose, solver, solver_attributes, dualize)
+    end
 end
 
 function _npa(
@@ -95,7 +119,7 @@ function _npa(
     model = JuMP.GenericModel{T}()
     MonomialType = Moment.Monomial{N,Moment.OperatorSequence{M,O}}
     S = Moment.generate_sequences(MonomialType, outs, ins, level_int, additional)
-    monomial_dict, Γ_basis = Moment.moment_matrix(S)
+    monomial_dict, Γ_basis, _ = Moment.moment_matrix(S)
     number_monomials = length(monomial_dict)
     JuMP.@variable(model, var[1:number_monomials-1])
     dΓ = size(Γ_basis[1], 1)
@@ -329,4 +353,155 @@ function _bound_tsirelson_manual(
     JuMP.optimize!(model)
     JuMP.is_solved_and_feasible(model) || @warn JuMP.raw_status(model)
     return JuMP.objective_value(model)::T, JuMP.value(behaviour)::Matrix{T}
+end
+
+function _nv(
+    functional::Array{T,N},
+    ::Type{O},
+    ::Val{M},
+    outs::NTuple{N,<:Integer},
+    ins::NTuple{N,<:Integer},
+    level_int::Int,
+    additional::Vector{Vector{Int}},
+    dimension::Union{Integer,NTuple{N,<:Integer}},
+    povm::Bool,
+    ranks::Vector{<:Vector{<:Integer}};
+    verbose,
+    solver,
+    solver_attributes,
+    dualize
+) where {T<:AbstractFloat,N,M,O<:Moment.Operator}
+    model = JuMP.GenericModel{T}()
+    MonomialType = Moment.Monomial{N,Moment.OperatorSequence{M,O}}
+    sequences = Moment.generate_sequences(MonomialType, outs, ins, level_int, additional)
+    dims = isa(dimension, Integer) ? ntuple(_ -> dimension, Val(N)) : dims
+    ranks = isempty(ranks) ? [ones(Int, ins[n]) for n ∈ 1:N] : ranks
+    basis = build_nv_basis(T, sequences, outs, ins, dims, povm, ranks)
+    monomial_dict, _, order = Moment.moment_matrix(sequences)
+    nvars = length(basis)
+    JuMP.@variable(model, x[1:nvars])
+    JuMP.@constraint(model, sum(x) == 1)
+    Γ = sum(xᵢ * Γᵢ for (xᵢ, Γᵢ) ∈ zip(x, basis))
+    JuMP.@constraint(model, Symmetric(Γ) ∈ JuMP.PSDCone())
+    behaviour_op = Moment.behaviour_operator(eltype(sequences), outs, ins)
+    behaviour = Array{typeof(1 * first(x)),N}(undef, size(behaviour_op))
+    for i ∈ 1:length(behaviour)
+        behaviour[i] = Γ[order[monomial_dict[behaviour_op[i]]]...]
+    end
+    objective = dot(functional, behaviour)
+    JuMP.@objective(model, Max, objective)
+    dualize && (solver = Dualization.dual_optimizer(solver; coefficient_type = _solver_type(T)))
+    _set_optimizer(model, solver, solver_attributes, verbose)
+    JuMP.optimize!(model)
+    JuMP.is_solved_and_feasible(model) || @warn JuMP.raw_status(model)
+    return JuMP.objective_value(model)::T, JuMP.value(behaviour)::Array{T,N}
+end
+
+function trivec(mat::AbstractMatrix{T}) where {T<:Real}
+    d = size(mat, 1)
+    vec = Vector{T}(undef, div(d * (d + 1), 2))
+    k = 0
+    @inbounds for j ∈ 1:d, i ∈ 1:j
+        k += 1
+        vec[k] = mat[i, j]
+    end
+    return vec
+end
+
+function trivec(mat::AbstractMatrix{T}) where {T<:Complex}
+    d = size(mat, 1)
+    vec = Vector{real(T)}(undef, d^2)
+    k = 0
+    @inbounds for j ∈ 1:d
+        for i ∈ 1:j-1
+            k += 1
+            vec[k] = real(mat[i, j])
+            k += 1
+            vec[k] = imag(mat[i, j])
+        end
+        k += 1
+        vec[k] = real(mat[j, j])
+    end
+    return vec
+end
+
+function sample_moment_matrix(
+    ::Type{T},
+    sequences::Vector{Moment.Monomial{N,Moment.OperatorSequence{M,O}}},
+    outs::NTuple{N,<:Integer},
+    ins::NTuple{N,<:Integer},
+    dims::NTuple{N,<:Integer},
+    povm::Bool,
+    ranks::Vector{<:Vector{<:Integer}}
+) where {T,N,M,O<:Moment.Operator}
+    d = prod(dims)
+    dbefore = [prod(dims[i] for i ∈ 1:n; init=1)^(povm+1) for n ∈ 0:N-1]
+    dafter = [prod(dims[i] for i ∈ n:N; init=1)^(povm+1) for n ∈ 2:N+1]
+    ψ = random_state_ket(T, d)
+    if povm
+        ψ = kron(ket(1, d), ψ)
+        perm = [isodd(i) ? div(i+1,2) : div(i,2) + N for i ∈ 1:2N]
+        ψ = permute_systems(ψ, perm, [dims..., dims...])
+    end
+    extradims = povm ? dims : dims .* 0 .+ 1
+    A = [[Vector{Matrix{T}}(undef, outs[n]) for x ∈ 1:ins[n]] for n ∈ 1:N]
+    if O <: Moment.Observable
+        for n ∈ 1:N, x ∈ 1:ins[n]
+            ed = extradims[n]
+            V = random_isometry(T, dims[n] * ed, ranks[n][x] * ed)
+            A[n][x][1] = kron(I(dbefore[n]), 2V*V' - I, I(dafter[n]))
+        end
+    else
+        for n ∈ 1:N, x ∈ 1:ins[n]
+            r = ranks[n][x]
+            ed = extradims[n]
+            V = random_isometry(T, dims[n] * ed, r * (outs[n] - 1) * ed)
+            for a ∈ 1:outs[n] - 1
+                Va = view(V, :, r*(a-1)*ed + 1:r*a*ed)
+                A[n][x][a] = kron(I(dbefore[n]), Va*Va', I(dafter[n]))
+            end
+        end
+    end
+    temp = similar(ψ)
+    res = similar(ψ)
+    G = Matrix{T}(undef, length(ψ), length(sequences))
+    for i ∈ 1:length(sequences)
+        res .= ψ
+        s = sequences[i]
+        for n ∈ 1:N
+            for op ∈ length(s[n]):-1:1
+                x, a = Moment.input_output(s[n][op])
+                mul!(temp, A[n][x][a], res)
+                res, temp = temp, res
+            end
+        end
+        G[:, i] .= res
+    end
+    return G
+end
+
+function build_nv_basis(
+    ::Type{T},
+    sequences::Vector{Moment.Monomial{N,Moment.OperatorSequence{M,O}}},
+    outs::NTuple{N,<:Integer},
+    ins::NTuple{N,<:Integer},
+    dims::NTuple{N,<:Integer},
+    povm::Bool,
+    ranks::Vector{<:Vector{<:Integer}}
+) where {T,N,M,O}
+    G = sample_moment_matrix(Complex{T}, sequences, outs, ins, dims, povm, ranks)
+    Γ = real(G'G)
+    newbigG = [trivec(Γ);;]
+    bigG = similar(newbigG, size(newbigG, 1), 0)
+    Gvec = typeof(Γ)[]
+    rankbigG = 0
+    while rank(newbigG) > rankbigG
+        push!(Gvec, Γ)
+        bigG = newbigG
+        rankbigG += 1
+        G = sample_moment_matrix(T, sequences, outs, ins, dims, povm, ranks)
+        Γ = real(G'G)
+        newbigG = [bigG trivec(Γ)]
+    end
+    return Gvec
 end

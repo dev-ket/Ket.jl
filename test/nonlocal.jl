@@ -53,7 +53,9 @@ end
 end
 
 @testset "Tsirelson bound       " begin
-    @test bound_tsirelson(game_inn22(), (2, 2, 3, 3), 1)[1] ≈ 11 / 8
+    i3322_cg = game_inn22()
+    @test bound_tsirelson(i3322_cg, (2, 2, 3, 3), 1)[1] ≈ 11 / 8
+    @test bound_tsirelson(i3322_cg, (2, 2, 3, 3), "2+AAB+ABB", 2, false)[1] ≈ 5/4
     chsh_fc = [
         0 0 0
         0 1 1
@@ -61,6 +63,7 @@ end
     ]
     @test all(bound_tsirelson(chsh_fc, 1) .≈ (2√2, [1 0 0; 0 1/√2 1/√2; 0 1/√2 -1/√2]))
     @test all(bound_tsirelson(chsh_fc, "1 + A B") .≈ (2√2, [1 0 0; 0 1/√2 1/√2; 0 1/√2 -1/√2]))
+    @test all(bound_tsirelson(chsh_fc, "1 + A B", 2, false) .≈ (2√2, [1 0 0; 0 1/√2 1/√2; 0 1/√2 -1/√2]))
     @test all(bound_tsirelson(chsh_fc, 2) .≈ (2√2, [1 0 0; 0 1/√2 1/√2; 0 1/√2 -1/√2]))
     τ = Float64x2(9) / 10
     tilted_chsh_fc = [
@@ -78,6 +81,7 @@ end
     @test q ≈ dot(rand_cg, behaviour)
     cglmp_cg = tensor_collinsgisin(game_cglmp())
     @test bound_tsirelson(cglmp_cg, (3, 3, 2, 2), "1 + A B")[1] ≈ (15 + sqrt(33)) / 24 rtol = 1.0e-7
+    @test bound_tsirelson(cglmp_cg, (3, 3, 2, 2), "1 + A B", 2, false)[1] ≈ (9 + 3√2) / 16
     gyni_cg = tensor_collinsgisin(game_gyni())
     @test bound_tsirelson(gyni_cg, (2, 2, 2, 2, 2, 2), 3)[1] ≈ 0.25 rtol = 1e-6
     Śliwa18 = [

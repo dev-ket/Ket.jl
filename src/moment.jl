@@ -39,6 +39,9 @@ function Base.isless(p::Projector, q::Projector)
     end
 end
 
+input_output(p::Projector) = p.input, p.output
+input_output(o::Observable) = o.input, 1
+
 abstract type AbstractOperatorSequence{M,O<:Operator} end
 
 struct OperatorSequence{M,O} <: AbstractOperatorSequence{M,O}
@@ -405,6 +408,7 @@ function moment_matrix(mvec::Vector{Monomial{N,O}}) where {N,O}
     n = length(mvec)
     monomial_dict = Dict{eltype(mvec),Int}()
     basis_list = Vector{SA.SparseMatrixCSC{Bool,Int}}(undef, div(n * (n + 1), 2))
+    order = Vector{Tuple{Int,Int}}(undef, div(n * (n + 1), 2))
     @inbounds for j ∈ 1:n
         for i ∈ 1:j
             new_monomial = real_representative(mvec[i]'mvec[j])
@@ -413,6 +417,7 @@ function moment_matrix(mvec::Vector{Monomial{N,O}}) where {N,O}
                 index = get!(monomial_dict, new_monomial, l + 1)::Int
                 if index == l + 1
                     basis_list[index] = spbool(i, j, n)
+                    order[index] = (i, j)
                 else
                     basis_list[index][i, j] = true
                 end
@@ -420,7 +425,7 @@ function moment_matrix(mvec::Vector{Monomial{N,O}}) where {N,O}
         end
     end
     resize!(basis_list, length(monomial_dict))
-    return monomial_dict, basis_list
+    return monomial_dict, basis_list, order
 end
 
 function explicit_moment_matrix(monomial_dict, basis_list)
