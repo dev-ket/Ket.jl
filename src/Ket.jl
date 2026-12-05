@@ -14,6 +14,7 @@ import JuMP
 import FiniteFields
 import Primes
 import SparseArrays as SA
+import Serialization
 
 const MOI = JuMP.MOI
 
