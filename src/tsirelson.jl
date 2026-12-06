@@ -499,17 +499,15 @@ function build_nv_basis(
 ) where {T,N,M,O}
     G = sample_moment_matrix(Complex{T}, sequences, outs, ins, dims, povm, ranks)
     Γ = real(G'G)
-    newbigG = [trivec(Γ);;]
-    bigG = similar(newbigG, size(newbigG, 1), 0)
+    bigG = [trivec(Γ);;]
     Gvec = typeof(Γ)[]
     rankbigG = 0
-    while rank(newbigG) > rankbigG
+    while rank(bigG) > rankbigG
         push!(Gvec, Γ)
-        bigG = newbigG
         rankbigG += 1
-        G = sample_moment_matrix(T, sequences, outs, ins, dims, povm, ranks)
+        G = sample_moment_matrix(Complex{T}, sequences, outs, ins, dims, povm, ranks)
         Γ = real(G'G)
-        newbigG = [bigG trivec(Γ)]
+        bigG = [bigG trivec(Γ)]
     end
     return Gvec
 end
