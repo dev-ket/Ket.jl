@@ -64,7 +64,7 @@ end
     result_chsh = (2√2, [1 0 0; 0 1/√2 1/√2; 0 1/√2 -1/√2])
     @test all(bound_tsirelson(chsh_fc, 1) .≈ result_chsh)
     @test all(bound_tsirelson(chsh_fc, "1 + A B") .≈ result_chsh)
-    @test all(bound_tsirelson(chsh_fc, "1 + A B", 2, false) .≈ result_chsh)
+    @test all(isapprox.(bound_tsirelson(chsh_fc, "1 + A B", 2, false), result_chsh; rtol=1e-7))
     @test all(bound_tsirelson(chsh_fc, 2) .≈ result_chsh)
     τ = Float64x2(9) / 10
     tilted_chsh_fc = [

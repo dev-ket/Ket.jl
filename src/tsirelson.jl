@@ -405,9 +405,15 @@ function _nv(
     return JuMP.objective_value(model)::T, JuMP.value(behaviour)::Array{T,N}
 end
 
-function trivec(mat::AbstractMatrix{T}) where {T<:Real}
+function trivec(mat::AbstractMatrix{T}) where {T}
     d = size(mat, 1)
-    vec = Vector{T}(undef, div(d * (d + 1), 2))
+    dim = T <: Real ? div(d * (d + 1), 2) : d^2
+    vec = Vector{real(T)}(undef, dim)
+    return trivec!(vec, mat)
+end
+
+function trivec!(vec::AbstractVector{T}, mat::AbstractMatrix{T}) where {T<:Real}
+    d = size(mat, 1)
     k = 0
     @inbounds for j ∈ 1:d, i ∈ 1:j
         k += 1
@@ -416,9 +422,8 @@ function trivec(mat::AbstractMatrix{T}) where {T<:Real}
     return vec
 end
 
-function trivec(mat::AbstractMatrix{T}) where {T<:Complex}
+function trivec!(vec::AbstractVector{T}, mat::AbstractMatrix{Complex{T}}) where {T<:Real}
     d = size(mat, 1)
-    vec = Vector{real(T)}(undef, d^2)
     k = 0
     @inbounds for j ∈ 1:d
         for i ∈ 1:j-1
@@ -499,15 +504,16 @@ function build_nv_basis(
 ) where {T,N,M,O}
     G = sample_moment_matrix(Complex{T}, sequences, outs, ins, dims, povm, ranks)
     Γ = real(G'G)
-    bigG = [trivec(Γ);;]
-    Gvec = typeof(Γ)[]
-    rankbigG = 0
-    while rank(bigG) > rankbigG
-        push!(Gvec, Γ)
-        rankbigG += 1
+    dΓ = size(Γ, 1)
+    max_rank = div(dΓ * (dΓ + 1), 2)
+    bigG = Matrix{eltype(Γ)}(undef, max_rank, max_rank)
+    Gvec = Vector{typeof(Γ)}(undef, max_rank)
+    for i ∈ 1:max_rank
         G = sample_moment_matrix(Complex{T}, sequences, outs, ins, dims, povm, ranks)
         Γ = real(G'G)
-        bigG = [bigG trivec(Γ)]
+        Gvec[i] = Γ
+        @views trivec!(bigG[:, i], Γ)
     end
+    resize!(Gvec, rank(bigG))
     return Gvec
 end
