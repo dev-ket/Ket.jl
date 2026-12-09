@@ -376,8 +376,8 @@ function _nv(
     sequences = Moment.generate_sequences(MonomialType, outs, ins, level_int, additional)
     dims = isa(dimension, Integer) ? ntuple(_ -> dimension, Val(N)) : dims
     ranks = isempty(ranks) ? [ones(Int, ins[n]) for n ∈ 1:N] : ranks
-    id = filter(x -> !isspace(x), string(T, N, O, level_int, additional, outs, ins, dims, povm, ranks))
-    filename = "/tmp/" * id * ".jls"
+    id = filter(x -> !isspace(x), string(T, N, O, level_int, additional, outs, ins, dims, povm, ranks)) * ".jls"
+    filename = joinpath(tempdir(), id)
     basis = if isfile(filename)
         Serialization.deserialize(filename)
     else
