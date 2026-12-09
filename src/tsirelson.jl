@@ -157,6 +157,13 @@ function _jump_muladd!(G, A::SA.SparseMatrixCSC, jumpvar)
     return G
 end
 
+function _jump_muladd!(G, A::AbstractMatrix, jumpvar)
+    for j ∈ 1:size(G, 2), i ∈ 1:j
+        JuMP.add_to_expression!(G[i, j], A[i, j], jumpvar)
+    end
+    return G
+end
+
 function _bound_tsirelson_manual(
     CG::Matrix{T},
     scenario::Tuple,
@@ -389,7 +396,14 @@ function _nv(
     nvars = length(basis)
     JuMP.@variable(model, x[1:nvars])
     JuMP.@constraint(model, sum(x) == 1)
-    Γ = sum(xᵢ * Γᵢ for (xᵢ, Γᵢ) ∈ zip(x, basis))
+    dΓ = size(basis[1], 1)
+    Γ = Matrix{typeof(1 * first(x))}(undef, dΓ, dΓ)
+    for i ∈ eachindex(Γ)
+        Γ[i] = 0
+    end
+    for (xᵢ, Γᵢ) ∈ zip(x, basis)
+        _jump_muladd!(Γ, Γᵢ, xᵢ)
+    end
     JuMP.@constraint(model, Symmetric(Γ) ∈ JuMP.PSDCone())
     behaviour_op = Moment.behaviour_operator(eltype(sequences), outs, ins)
     behaviour = Array{typeof(1 * first(x)),N}(undef, size(behaviour_op))
