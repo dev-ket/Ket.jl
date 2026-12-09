@@ -508,12 +508,21 @@ function build_nv_basis(
     max_rank = div(dΓ * (dΓ + 1), 2)
     bigG = Matrix{eltype(Γ)}(undef, max_rank, max_rank)
     Gvec = Vector{typeof(Γ)}(undef, max_rank)
-    for i ∈ 1:max_rank
-        G = sample_moment_matrix(Complex{T}, sequences, outs, ins, dims, povm, ranks)
-        Γ = real(G'G)
-        Gvec[i] = Γ
-        @views trivec!(bigG[:, i], Γ)
+    old_length = 0
+    new_length = 1
+    actual_rank = 0
+    while actual_rank == old_length && old_length != max_rank
+        # exponentially increasing intervals, only need log(actual_rank) calls to rank()
+        for i ∈ old_length+1:new_length
+            G = sample_moment_matrix(Complex{T}, sequences, outs, ins, dims, povm, ranks)
+            Γ = real(G'G)
+            Gvec[i] = Γ
+            trivec!(view(bigG, :, i), Γ)
+        end
+        actual_rank = rank(view(bigG, :, 1:new_length))
+        old_length = new_length
+        new_length = min(2 * old_length, max_rank)
     end
-    resize!(Gvec, rank(bigG))
+    resize!(Gvec, actual_rank)
     return Gvec
 end
