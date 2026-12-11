@@ -381,7 +381,7 @@ function _nv(
     model = JuMP.GenericModel{T}()
     MonomialType = Moment.Monomial{N,Moment.OperatorSequence{M,O}}
     sequences = Moment.generate_sequences(MonomialType, outs, ins, level_int, additional)
-    dims = isa(dimension, Integer) ? ntuple(_ -> dimension, Val(N)) : dims
+    dims = isa(dimension, Integer) ? ntuple(_ -> dimension, Val(N)) : dimension
     ranks = isempty(ranks) ? [ones(Int, ins[n]) for n ∈ 1:N] : ranks
     id = filter(x -> !isspace(x), string(T, N, O, level_int, additional, outs, ins, dims, povm, ranks)) * ".jls"
     filename = joinpath(tempdir(), id)
