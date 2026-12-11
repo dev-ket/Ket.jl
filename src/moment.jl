@@ -324,7 +324,6 @@ function party_monomials(MonomialType::Type{Monomial{N,OperatorSequence{M,Projec
     return monomials
 end
 
-# WARNING: vectors in `additional` are set to 0 in the process
 function generate_sequences(
     MonomialType::Type{Monomial{N,OperatorSequence{M,O}}},
     outs::NTuple{N,<:Integer},
@@ -361,10 +360,12 @@ function generate_sequences(
             partyrange[party] = rangestart:rangeend
             rangestart = rangeend + 1
         end
+
         for add ∈ additional
             new_monomials = [one(MonomialType)]
             for party ∈ 1:N
-                while add[party] > 0
+                counter = add[party]
+                while counter > 0
                     tempvec = MonomialType[]
                     for m ∈ new_monomials
                         for i ∈ partyrange[party]
@@ -375,7 +376,7 @@ function generate_sequences(
                         end
                     end
                     new_monomials = tempvec
-                    add[party] -= 1
+                    counter -= 1
                 end
             end
             for m ∈ new_monomials
