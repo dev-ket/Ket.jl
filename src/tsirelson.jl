@@ -393,18 +393,42 @@ function _nv(
         fresh_basis
     end
     monomial_dict, _, order = Moment.moment_matrix(sequences)
+    λ, U = eigen(Symmetric(sum(basis)))
+    zeroeigs = 0
+    for i ∈ 1:length(λ)
+        λ[i] > sqrt(eps()) && break
+        zeroeigs += 1
+    end
+    V = U[:,zeroeigs + 1:end]
+    reduced_basis = if zeroeigs == 0
+        basis
+    else
+        [V'*Γᵢ*V for Γᵢ ∈ basis]
+    end
     nvars = length(basis)
     JuMP.@variable(model, x[1:nvars])
     JuMP.@constraint(model, sum(x) == 1)
-    dΓ = size(basis[1], 1)
-    Γ = Matrix{typeof(1 * first(x))}(undef, dΓ, dΓ)
-    for i ∈ eachindex(Γ)
-        Γ[i] = 0
+    Γ̂ = Matrix{typeof(1 * first(x))}(undef, size(reduced_basis[1]))
+    for i ∈ eachindex(Γ̂)
+        Γ̂[i] = 0
     end
-    for (xᵢ, Γᵢ) ∈ zip(x, basis)
-        _jump_muladd!(Γ, Γᵢ, xᵢ)
+    for (xᵢ, Γ̂ᵢ) ∈ zip(x, reduced_basis)
+        _jump_muladd!(Γ̂, Γ̂ᵢ, xᵢ)
     end
-    JuMP.@constraint(model, Symmetric(Γ) ∈ JuMP.PSDCone())
+    JuMP.@constraint(model, Symmetric(Γ̂) ∈ JuMP.PSDCone())
+    # Γ = V * Symmetric(Γ̂) * V', but JuMP is extremely inefficient in computing it
+    Γ = if zeroeigs == 0
+        Γ̂
+    else
+        Γ̃ = Matrix{typeof(1 * first(x))}(undef, size(basis[1]))
+        for i ∈ eachindex(Γ̃)
+            Γ̃[i] = 0
+        end
+        for (xᵢ, Γ̃ᵢ) ∈ zip(x, basis)
+            _jump_muladd!(Γ̃, Γ̃ᵢ, xᵢ)
+        end
+        Γ̃
+    end
     behaviour_op = Moment.behaviour_operator(eltype(sequences), outs, ins)
     behaviour = Array{typeof(1 * first(x)),N}(undef, size(behaviour_op))
     for i ∈ 1:length(behaviour)

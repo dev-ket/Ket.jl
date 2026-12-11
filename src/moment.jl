@@ -425,6 +425,7 @@ function moment_matrix(mvec::Vector{Monomial{N,O}}) where {N,O}
         end
     end
     resize!(basis_list, length(monomial_dict))
+    resize!(order, length(monomial_dict))
     return monomial_dict, basis_list, order
 end
 
