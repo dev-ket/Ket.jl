@@ -395,8 +395,8 @@ function _nv(
     monomial_dict, _, order = Moment.moment_matrix(sequences)
     λ, U = eigen(Symmetric(sum(basis)))
     zeroeigs = 0
-    for i ∈ 1:length(λ)
-        λ[i] > sqrt(eps()) && break
+    for λᵢ ∈ λ
+        λᵢ > sqrt(eps()) && break
         zeroeigs += 1
     end
     V = U[:,zeroeigs + 1:end]
