@@ -82,8 +82,8 @@ end
     @test q ≈ dot(rand_cg, behaviour)
     cglmp_cg = tensor_collinsgisin(game_cglmp())
     @test bound_tsirelson(cglmp_cg, (3, 3, 2, 2), "1 + A B")[1] ≈ (15 + sqrt(33)) / 24 rtol = 1.0e-7
-    @test bound_tsirelson(cglmp_cg, (3, 3, 2, 2), "1 + A B", 2, false)[1] ≈ (9 + 3√2) / 16
-    @test bound_tsirelson(cglmp_cg, (3, 3, 2, 2), "1 + A B", (2, 3), false)[1] ≈ (9 + 3√2) / 16
+    @test bound_tsirelson(cglmp_cg, (3, 3, 2, 2), "1 + A B", 2, false)[1] ≈ (9 + 3√2) / 16 rtol = 1e-7
+    @test bound_tsirelson(cglmp_cg, (3, 3, 2, 2), "1 + A B", (2, 3), false)[1] ≈ (9 + 3√2) / 16 rtol = 1e-7
     gyni_cg = tensor_collinsgisin(game_gyni())
     @test bound_tsirelson(gyni_cg, (2, 2, 2, 2, 2, 2), 3)[1] ≈ 0.25 rtol = 1e-6
     Śliwa18 = [

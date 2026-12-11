@@ -540,27 +540,27 @@ function build_nv_basis(
     povm::Bool,
     ranks::Vector{<:Vector{<:Integer}}
 ) where {T,N,M,O}
-    G = sample_moment_matrix(Complex{T}, sequences, outs, ins, dims, povm, ranks)
-    Γ = real(G'G)
-    dΓ = size(Γ, 1)
+    G₀ = sample_moment_matrix(Complex{T}, sequences, outs, ins, dims, povm, ranks)
+    Γ₀ = real(G₀'G₀)
+    dΓ = size(Γ₀, 1)
     max_rank = div(dΓ * (dΓ + 1), 2)
-    bigG = Matrix{eltype(Γ)}(undef, max_rank, max_rank)
-    Gvec = Vector{typeof(Γ)}(undef, max_rank)
+    Γ = typeof(Γ₀)[]
+    bigΓ = typeof(trivec(Γ₀))[]
     old_length = 0
     new_length = 1
     actual_rank = 0
     while actual_rank == old_length && old_length != max_rank
         # exponentially increasing intervals, only need log(actual_rank) calls to rank()
         for i ∈ old_length+1:new_length
-            G = sample_moment_matrix(Complex{T}, sequences, outs, ins, dims, povm, ranks)
-            Γ = real(G'G)
-            Gvec[i] = Γ
-            trivec!(view(bigG, :, i), Γ)
+            Gᵢ = sample_moment_matrix(Complex{T}, sequences, outs, ins, dims, povm, ranks)
+            Γᵢ = real(Gᵢ'Gᵢ)
+            push!(Γ, Γᵢ)
+            push!(bigΓ, trivec(Γᵢ))
         end
-        actual_rank = rank(view(bigG, :, 1:new_length))
+        actual_rank = rank(stack(bigΓ))
         old_length = new_length
         new_length = min(2 * old_length, max_rank)
     end
-    resize!(Gvec, actual_rank)
-    return Gvec
+    resize!(Γ, actual_rank)
+    return Γ
 end
