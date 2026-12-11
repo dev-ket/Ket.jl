@@ -94,7 +94,7 @@ end
     @test bound_tsirelson(Śliwa18, 2)[1] ≈ 2 * (7 - sqrt(17)) rtol = 1e-7
 end
 
-@testset "bound_signalling      " begin
+@testset "Signalling bound      " begin
     M = randn(2,3,4,5)
     res = 0.0
     for x ∈ CartesianIndices(size(M)[3:4])
@@ -104,7 +104,7 @@ end
     @test bound_signalling(game_chsh(Int)) === 4
 end
 
-@testset "bound_nosignalling    " begin
+@testset "No-signalling bound   " begin
     for T ∈ (Float64, Float64x2)
         @test bound_nosignalling(tensor_collinsgisin(game_gyni(T, 3)), ntuple(_ -> 2, 6)) ≈ 1/3 atol = 1e-8
         @test bound_nosignalling(tensor_collinsgisin(game_gyni(T, 4)), ntuple(_ -> 2, 8))  ≈ 1/6 atol = 1e-8
