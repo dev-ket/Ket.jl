@@ -6,6 +6,7 @@ import .Moment
         scenario::Tuple,
         level::Union{Integer,String},
         dimension::Union{Integer,NTuple{N,Integer}} = 0,
+        is_complex::Bool = true,
         povm::Bool = true,
         ranks::Vector{<:Vector{<:Vector{<:Integer}}} = Vector{Vector{Int}}[];
         verbose::Bool = false,
@@ -14,7 +15,7 @@ import .Moment
         solver_attributes = Pair[])
 
 Upper bounds the Tsirelson bound of a multipartite Bell funcional `CG`, written in Collins-Gisin notation.
-Computes by default the infinite-dimensional bound using the NPA hierarchy. If the optional argument `dimension` is given it uses instead the NV hierarchy. In that case two more optional arguments can be given: `ranks` determines the ranks of the projectors, and `povm` determines whether to compute the hierarchy with POVMs or projectors. The common arguments are:
+Computes by default the infinite-dimensional bound using the NPA hierarchy. If the optional argument `dimension` is given it uses instead the NV hierarchy. In that case three more optional arguments can be given: `is_complex` determines whether to optimize over complex or real Hilbert spaces, `povm` determines whether to optimize over POVMs or projectors, and `ranks` determines the ranks of the projectors. The common arguments are:
 `scenario` is a tuple detailing the number of inputs and outputs, in the order (oa, ob, ..., ia, ib, ...).
 `level` is an integer or a string like "1 + A B +ABC" determining the level of the hierarchy.
 `verbose` determines whether solver output is printed.
@@ -25,6 +26,7 @@ function bound_tsirelson(
     scenario::Tuple,
     level::Union{Integer,String},
     dimension::Union{Integer,NTuple{N,Integer}} = 0,
+    is_complex::Bool = true,
     povm::Bool = true,
     ranks::Vector{<:Vector{<:Vector{<:Integer}}} = Vector{Vector{Int}}[];
     verbose::Bool = false,
@@ -33,7 +35,8 @@ function bound_tsirelson(
     solver_attributes = Pair[]
 ) where {T<:Number,N}
     @assert length(scenario) == 2N
-    CG = convert(AbstractArray{_solver_type(T)}, CG)
+    sT = _solver_type(T)
+    CG = convert(AbstractArray{sT}, CG)
 
     level_int, additional = Moment.parse_level(Val(N), level)
     if N == 2 && level_int == 1 && dimension == 0
@@ -49,7 +52,7 @@ function bound_tsirelson(
     return if dimension == 0
         _npa(CG, Moment.Projector, Val(max_length), outs, ins, level_int, additional; verbose, solver, solver_attributes, dualize)
     else
-        _nv(CG, Moment.Projector, Val(max_length), outs, ins, level_int, additional, dimension, povm, ranks; verbose, solver, solver_attributes, dualize)
+        _nv(CG, is_complex ? Complex{sT} : sT, Moment.Projector, Val(max_length), outs, ins, level_int, additional, dimension, povm, ranks; verbose, solver, solver_attributes, dualize)
     end
 end
 export bound_tsirelson
@@ -59,6 +62,7 @@ export bound_tsirelson
         FC::Array{T,N},
         level::Union{Integer,String},
         dimension::Union{Integer,NTuple{N,Integer}} = 0,
+        is_complex::Bool = true,
         povm::Bool = true,
         ranks::Vector{<:Vector{<:Vector{<:Integer}}} = Vector{Vector{Int}}[];
         verbose::Bool = false,
@@ -67,7 +71,7 @@ export bound_tsirelson
         solver_attributes = Pair[])
 
 Upper bounds the Tsirelson bound of a multipartite Bell funcional `FC`, written in correlation notation.
-Computes by default the infinite-dimensional bound using the NPA hierarchy. If the optional argument `dimension` is given it uses instead the NV hierarchy. In that case two more optional arguments can be given: `ranks` determines the ranks of the projectors, and `povm` determines whether to compute the hierarchy with POVMs or projectors. The common arguments are:
+Computes by default the infinite-dimensional bound using the NPA hierarchy. If the optional argument `dimension` is given it uses instead the NV hierarchy. In that case three more optional arguments can be given: `is_complex` determines whether to optimize over complex or real Hilbert spaces, `povm` determines whether to optimize over POVMs or projectors, and `ranks` determines the ranks of the projectors. The common arguments are:
 `level` is an integer or a string like "1 + A B +ABC" determining the level of the hierarchy.
 `verbose` determines whether solver output is printed.
 `dualize` determines whether the dual problem is solved instead. WARNING: This is critical for performance, and the correct choice depends on the solver.
@@ -76,6 +80,7 @@ function bound_tsirelson(
     FC::Array{T,N},
     level::Union{Integer,String},
     dimension::Union{Integer,NTuple{N,Integer}} = 0,
+    is_complex::Bool = true,
     povm::Bool = true,
     ranks::Vector{<:Vector{<:Vector{<:Integer}}} = Vector{Vector{Int}}[];
     verbose::Bool = false,
@@ -83,7 +88,8 @@ function bound_tsirelson(
     solver = Hypatia.Optimizer{_solver_type(T)},
     solver_attributes = Pair[]
 ) where {T<:Number,N}
-    FC = _solver_type(T).(FC)
+    sT = _solver_type(T)
+    FC = convert(AbstractArray{sT}, FC)
     level_int, additional = Moment.parse_level(Val(N), level)
     if N == 2 && level_int == 1 && dimension == 0
         if isempty(additional)
@@ -99,7 +105,7 @@ function bound_tsirelson(
     return if dimension == 0
         _npa(FC, Moment.Observable, Val(max_length), outs, ins, level_int, additional; verbose, solver, solver_attributes, dualize)
     else
-        _nv(FC, Moment.Observable, Val(max_length), outs, ins, level_int, additional, dimension, povm, ranks; verbose, solver, solver_attributes, dualize)
+        _nv(FC, is_complex ? Complex{sT} : sT, Moment.Observable, Val(max_length), outs, ins, level_int, additional, dimension, povm, ranks; verbose, solver, solver_attributes, dualize)
     end
 end
 
@@ -363,7 +369,8 @@ function _bound_tsirelson_manual(
 end
 
 function _nv(
-    functional::Array{T,N},
+    functional::Array{R,N},
+    ::Type{T},
     ::Type{O},
     ::Val{M},
     outs::NTuple{N,<:Integer},
@@ -377,8 +384,8 @@ function _nv(
     solver,
     solver_attributes,
     dualize
-) where {T<:AbstractFloat,N,M,O<:Moment.Operator}
-    model = JuMP.GenericModel{T}()
+) where {R<:AbstractFloat,T,N,M,O<:Moment.Operator}
+    model = JuMP.GenericModel{R}()
     MonomialType = Moment.Monomial{N,Moment.OperatorSequence{M,O}}
     sequences = Moment.generate_sequences(MonomialType, outs, ins, level_int, additional)
     dims = isa(dimension, Integer) ? ntuple(_ -> dimension, Val(N)) : dimension
@@ -386,7 +393,7 @@ function _nv(
     for n ∈ 1:N, x ∈ 1:ins[n]
         sum(ranks[n][x]) > dims[n]^(1+povm) && error("Dimension incompatible with ranks.")
     end
-    id = filter(x -> !isspace(x), string(T, N, O, level_int, additional, outs, ins, dims, povm, ranks)) * ".jls"
+    id = filter(x -> !isspace(x), string(R, T, N, O, level_int, additional, outs, ins, dims, povm, ranks)) * ".jls"
     filename = joinpath(tempdir(), id)
     basis = if isfile(filename)
         Serialization.deserialize(filename)
@@ -439,11 +446,11 @@ function _nv(
     end
     objective = dot(functional, behaviour)
     JuMP.@objective(model, Max, objective)
-    dualize && (solver = Dualization.dual_optimizer(solver; coefficient_type = _solver_type(T)))
+    dualize && (solver = Dualization.dual_optimizer(solver; coefficient_type = R))
     _set_optimizer(model, solver, solver_attributes, verbose)
     JuMP.optimize!(model)
     JuMP.is_solved_and_feasible(model) || @warn JuMP.raw_status(model)
-    return JuMP.objective_value(model)::T, JuMP.value(behaviour)::Array{T,N}
+    return JuMP.objective_value(model)::R, JuMP.value(behaviour)::Array{R,N}
 end
 
 function trivec(mat::AbstractMatrix{T}) where {T}
@@ -543,7 +550,7 @@ function build_nv_basis(
     povm::Bool,
     ranks::Vector{<:Vector{<:Vector{<:Integer}}}
 ) where {T,N,M,O}
-    G₀ = sample_moment_matrix(Complex{T}, sequences, outs, ins, dims, povm, ranks)
+    G₀ = sample_moment_matrix(T, sequences, outs, ins, dims, povm, ranks)
     Γ₀ = real(G₀'G₀)
     dΓ = size(Γ₀, 1)
     max_rank = div(dΓ * (dΓ + 1), 2)
@@ -555,7 +562,7 @@ function build_nv_basis(
     while actual_rank == old_length && old_length != max_rank
         # exponentially increasing intervals, only need log(actual_rank) calls to rank()
         for i ∈ old_length+1:new_length
-            Gᵢ = sample_moment_matrix(Complex{T}, sequences, outs, ins, dims, povm, ranks)
+            Gᵢ = sample_moment_matrix(T, sequences, outs, ins, dims, povm, ranks)
             Γᵢ = real(Gᵢ'Gᵢ)
             push!(Γ, Γᵢ)
             push!(bigΓ, trivec(Γᵢ))
