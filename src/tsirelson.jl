@@ -7,7 +7,7 @@ import .Moment
         level::Union{Integer,String},
         dimension::Union{Integer,NTuple{N,Integer}} = 0,
         povm::Bool = true,
-        ranks::Vector{<:Vector{<:Integer}} = Vector{Int}[];
+        ranks::Vector{<:Vector{<:Vector{<:Integer}}} = Vector{Vector{Int}}[];
         verbose::Bool = false,
         dualize::Bool = false,
         solver = Hypatia.Optimizer{T},
@@ -26,7 +26,7 @@ function bound_tsirelson(
     level::Union{Integer,String},
     dimension::Union{Integer,NTuple{N,Integer}} = 0,
     povm::Bool = true,
-    ranks::Vector{<:Vector{<:Integer}} = Vector{Int}[];
+    ranks::Vector{<:Vector{<:Vector{<:Integer}}} = Vector{Vector{Int}}[];
     verbose::Bool = false,
     dualize::Bool = false,
     solver = Hypatia.Optimizer{_solver_type(T)},
@@ -60,7 +60,7 @@ export bound_tsirelson
         level::Union{Integer,String},
         dimension::Union{Integer,NTuple{N,Integer}} = 0,
         povm::Bool = true,
-        ranks::Vector{<:Vector{<:Integer}} = Vector{Int}[];
+        ranks::Vector{<:Vector{<:Vector{<:Integer}}} = Vector{Vector{Int}}[];
         verbose::Bool = false,
         dualize::Bool = false,
         solver = Hypatia.Optimizer{T},
@@ -77,7 +77,7 @@ function bound_tsirelson(
     level::Union{Integer,String},
     dimension::Union{Integer,NTuple{N,Integer}} = 0,
     povm::Bool = true,
-    ranks::Vector{<:Vector{<:Integer}} = Vector{Int}[];
+    ranks::Vector{<:Vector{<:Vector{<:Integer}}} = Vector{Vector{Int}}[];
     verbose::Bool = false,
     dualize::Bool = false,
     solver = Hypatia.Optimizer{_solver_type(T)},
@@ -372,7 +372,7 @@ function _nv(
     additional::Vector{Vector{Int}},
     dimension::Union{Integer,NTuple{N,<:Integer}},
     povm::Bool,
-    ranks::Vector{<:Vector{<:Integer}};
+    ranks::Vector{<:Vector{<:Vector{<:Integer}}};
     verbose,
     solver,
     solver_attributes,
@@ -382,7 +382,10 @@ function _nv(
     MonomialType = Moment.Monomial{N,Moment.OperatorSequence{M,O}}
     sequences = Moment.generate_sequences(MonomialType, outs, ins, level_int, additional)
     dims = isa(dimension, Integer) ? ntuple(_ -> dimension, Val(N)) : dimension
-    ranks = isempty(ranks) ? [ones(Int, ins[n]) for n ∈ 1:N] : ranks
+    ranks = isempty(ranks) ? [[ones(Int, outs[n] - 1) for x ∈ 1:ins[n]] for n ∈ 1:N] : ranks
+    for n ∈ 1:N, x ∈ 1:ins[n]
+        sum(ranks[n][x]) > dims[n]^(1+povm) && error("Dimension incompatible with ranks.")
+    end
     id = filter(x -> !isspace(x), string(T, N, O, level_int, additional, outs, ins, dims, povm, ranks)) * ".jls"
     filename = joinpath(tempdir(), id)
     basis = if isfile(filename)
@@ -483,7 +486,7 @@ function sample_moment_matrix(
     ins::NTuple{N,<:Integer},
     dims::NTuple{N,<:Integer},
     povm::Bool,
-    ranks::Vector{<:Vector{<:Integer}}
+    ranks::Vector{<:Vector{<:Vector{<:Integer}}}
 ) where {T,N,M,O<:Moment.Operator}
     d = prod(dims)
     dbefore = [prod(dims[i] for i ∈ 1:n; init=1)^(povm+1) for n ∈ 0:N-1]
@@ -499,16 +502,16 @@ function sample_moment_matrix(
     if O <: Moment.Observable
         for n ∈ 1:N, x ∈ 1:ins[n]
             ed = extradims[n]
-            V = random_isometry(T, dims[n] * ed, ranks[n][x] * ed)
+            V = random_isometry(T, dims[n] * ed, ranks[n][x][1] * ed)
             A[n][x][1] = kron(I(dbefore[n]), 2V*V' - I, I(dafter[n]))
         end
     else
         for n ∈ 1:N, x ∈ 1:ins[n]
             r = ranks[n][x]
             ed = extradims[n]
-            V = random_isometry(T, dims[n] * ed, r * (outs[n] - 1) * ed)
+            V = random_isometry(T, dims[n] * ed, sum(r) * ed)
             for a ∈ 1:outs[n] - 1
-                Va = view(V, :, r*(a-1)*ed + 1:r*a*ed)
+                Va = view(V, :, r[a]*(a-1)*ed + 1:r[a]*a*ed)
                 A[n][x][a] = kron(I(dbefore[n]), Va*Va', I(dafter[n]))
             end
         end
@@ -538,7 +541,7 @@ function build_nv_basis(
     ins::NTuple{N,<:Integer},
     dims::NTuple{N,<:Integer},
     povm::Bool,
-    ranks::Vector{<:Vector{<:Integer}}
+    ranks::Vector{<:Vector{<:Vector{<:Integer}}}
 ) where {T,N,M,O}
     G₀ = sample_moment_matrix(Complex{T}, sequences, outs, ins, dims, povm, ranks)
     Γ₀ = real(G₀'G₀)
