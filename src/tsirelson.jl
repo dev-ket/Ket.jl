@@ -403,7 +403,7 @@ function _nv(
         fresh_basis
     end
     monomial_dict, _, order = Moment.moment_matrix(sequences)
-    λ, U = eigen(Symmetric(sum(basis)))
+    λ, U = eigen(Hermitian(sum(basis)))
     zeroeigs = 0
     for λᵢ ∈ λ
         λᵢ > sqrt(eps()) && break
@@ -425,8 +425,9 @@ function _nv(
     for (xᵢ, Γ̂ᵢ) ∈ zip(x, reduced_basis)
         _jump_muladd!(Γ̂, Γ̂ᵢ, xᵢ)
     end
-    JuMP.@constraint(model, Symmetric(Γ̂) ∈ JuMP.PSDCone())
-    # Γ = V * Symmetric(Γ̂) * V', but JuMP is extremely inefficient in computing it
+    psd_cone, wrapper, = _sdp_parameters(T <: Complex)
+    JuMP.@constraint(model, wrapper(Γ̂) ∈ psd_cone)
+    # Γ = V * Hermitian(Γ̂) * V', but JuMP is extremely inefficient in computing it
     Γ = if zeroeigs == 0
         Γ̂
     else

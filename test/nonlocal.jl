@@ -19,6 +19,8 @@ end
     @test bound_local(game_mermin(Int, 3)) == 3
     @test bound_local(game_mermin(Int, 4)) == 6
     @test bound_local(game_grandjean(Int, 3)) == -2
+    @test bound_local(game_elegant(Int, 2, 2)) == 2
+    @test bound_local(game_elegant(Int, 3, 2)) == 6
     @test bound_local(game_grandjean(Int, 4)) == -3
     @test_throws OverflowError bound_local(game_chsh(Int, 16))
     @test_throws OverflowError bound_local(game_inn22(Int, 63))
@@ -55,12 +57,13 @@ end
 @testset "Tsirelson bound       " begin
     i3322_cg = game_inn22()
     @test bound_tsirelson(i3322_cg, (2, 2, 3, 3), 1)[1] ≈ 11 / 8
-    @test bound_tsirelson(i3322_cg, (2, 2, 3, 3), "2+AAB+ABB", 2, true, false)[1] ≈ 5/4
+    @test bound_tsirelson(i3322_cg, (2, 2, 3, 3), "2+AAB+ABB", 2, false, false)[1] ≈ 5/4
     chsh_fc = [
         0 0 0
         0 1 1
         0 1 -1
     ]
+    @test bound_tsirelson(game_inn22(4), (2,2,4,4), 2, 2, true, false)[1] ≈ 1.2852826 rtol=1e-6
     result_chsh = (2√2, [1 0 0; 0 1/√2 1/√2; 0 1/√2 -1/√2])
     @test all(bound_tsirelson(chsh_fc, 1) .≈ result_chsh)
     @test all(bound_tsirelson(chsh_fc, "1 + A B") .≈ result_chsh)
@@ -82,7 +85,7 @@ end
     @test q ≈ dot(rand_cg, behaviour)
     cglmp_cg = tensor_collinsgisin(game_cglmp())
     @test bound_tsirelson(cglmp_cg, (3, 3, 2, 2), "1 + A B")[1] ≈ (15 + sqrt(33)) / 24 rtol = 1.0e-7
-    @test bound_tsirelson(cglmp_cg, (3, 3, 2, 2), "1 + A B", 2, true, false)[1] ≈ (9 + 3√2) / 16 rtol = 1e-7
+    @test bound_tsirelson(cglmp_cg, (3, 3, 2, 2), "1 + A B", 2, false, false)[1] ≈ (9 + 3√2) / 16 rtol = 1e-7
     @test bound_tsirelson(cglmp_cg, (3, 3, 2, 2), "1 + A B", (2, 3), false, false)[1] ≈ (9 + 3√2) / 16 rtol = 1e-7
     gyni_cg = tensor_collinsgisin(game_gyni())
     @test bound_tsirelson(gyni_cg, (2, 2, 2, 2, 2, 2), 3)[1] ≈ 0.25 rtol = 1e-6
