@@ -171,3 +171,24 @@ function game_grandjean(::Type{T}, k::Integer = 3) where {T}
 end
 game_grandjean(k::Integer = 3) = game_grandjean(Float64, k)
 export game_grandjean
+
+"""
+    game_elegant([T=Float64,], n::Integer, m::Integer)
+
+Gisin's elegant Bell inequality in probability notation. `n` and `m` denote the number of Alice's inputs and outputs. Local bound is n * binomial(n-1, div(n-1, 2)).
+
+Reference: Gisin [arXiv:quant-ph/0702021](https://arxiv.org/abs/quant-ph/0702021)
+"""
+function game_elegant(::Type{T}, n::Integer, m::Integer) where {T}
+    M = zeros(T, m, 2, n, m^n)
+    yvec = zeros(Int, n)
+    for y ∈ 0:m^n-1
+        digits!(yvec, y; base = m)
+        for a ∈ 0:m-1, x ∈ 0:n-1
+            M[a + 1, 2, x + 1, y + 1] = (-1)^(a != yvec[x + 1])
+        end
+    end
+    return M
+end
+game_elegant(n::Integer, m::Integer) = game_elegant(Float64, n, m)
+export game_elegant

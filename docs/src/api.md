@@ -108,6 +108,7 @@ game_inn22
 game_gyni
 game_mermin
 game_grandjean
+game_elegant
 bound_local
 bound_tsirelson
 bound_nosignalling
